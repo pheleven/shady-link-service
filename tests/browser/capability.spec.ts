@@ -60,3 +60,39 @@ test("creation recovers its controls after a transport failure", async ({ page }
   await expect(page.locator("#create-status")).toContainText("could not complete");
   await expect(submit).toBeEnabled();
 });
+
+test("URL input preserves visible slashes by disabling font ligatures", async ({ page }) => {
+  await page.route("**/api/config", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ localBypass: true }) }));
+  await page.goto("/");
+  const destination = page.locator("#destination");
+  await destination.pressSequentially("https://");
+  await expect(destination).toHaveValue("https://");
+  expect(await destination.evaluate((element) => element.ownerDocument.defaultView?.getComputedStyle(element).getPropertyValue("font-variant-ligatures"))).toBe("none");
+});
+
+test("creation waits for an explicit Turnstile token and resets the same widget", async ({ page }) => {
+  let requestToken: unknown;
+  await page.route("**/api/config", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ localBypass: false, turnstileSiteKey: "test-site-key" }),
+  }));
+  await page.addInitScript(`window.turnstile={render:function(container,options){window.__turnstileOptions=options;return "test-widget-id"},reset:function(id){window.__turnstileResetId=id}};`);
+  await page.route("**/api/links", async (route) => {
+    requestToken = (await route.request().postDataJSON()).turnstileToken;
+    await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Test rejection." }) });
+  });
+
+  await page.goto("/");
+  const submit = page.locator("#create-form button[type=submit]");
+  await page.waitForFunction("Boolean(window.__turnstileOptions)");
+  await expect(submit).toBeDisabled();
+  await page.evaluate("window.__turnstileOptions.callback('fresh-test-token')");
+  await expect(submit).toBeEnabled();
+  await page.locator("#destination").fill("https://example.com/path");
+  await submit.click();
+  await expect(page.locator("#create-status")).toContainText("Test rejection");
+  expect(requestToken).toBe("fresh-test-token");
+  expect(await page.evaluate("window.__turnstileResetId")).toBe("test-widget-id");
+  await expect(submit).toBeDisabled();
+});

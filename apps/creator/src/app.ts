@@ -12,7 +12,20 @@ interface LinkDetails {
   accessClass: "public" | "invite";
   reputation: { status: string; checkedAt: string | null };
 }
-interface TurnstileApi { reset(widgetId?: string): void }
+interface TurnstileRenderOptions {
+  sitekey: string;
+  theme: "dark";
+  action: "create_link";
+  callback(token: string): void;
+  "error-callback"(code: string): void;
+  "expired-callback"(): void;
+  "timeout-callback"(): void;
+  "response-field": false;
+}
+interface TurnstileApi {
+  render(container: HTMLElement, options: TurnstileRenderOptions): string;
+  reset(widgetId: string): void;
+}
 
 declare global { interface Window { turnstile?: TurnstileApi } }
 
@@ -21,9 +34,13 @@ const managePanel = document.querySelector<HTMLElement>("#manage-panel")!;
 const form = document.querySelector<HTMLFormElement>("#create-form")!;
 const createStatus = document.querySelector<HTMLElement>("#create-status")!;
 const inviteRow = document.querySelector<HTMLElement>("#invite-row")!;
+const createSubmit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
 let currentShortUrl = "";
 let currentExpiresAt = "";
 let currentSvg = "";
+let turnstileRequired = true;
+let turnstileToken = "";
+let turnstileWidgetId: string | null = null;
 
 document.querySelectorAll<HTMLInputElement>('input[name="lifetime"]').forEach((input) => input.addEventListener("change", () => {
   inviteRow.hidden = Number(input.value) < 90 || !input.checked;
@@ -43,8 +60,12 @@ if (managementRoute) {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-  submit.disabled = true;
+  if (turnstileRequired && !turnstileToken) {
+    createSubmit.disabled = true;
+    setStatus(createStatus, "Complete human verification before creating the link.", true);
+    return;
+  }
+  createSubmit.disabled = true;
   setStatus(createStatus, "Checking destination reputation…");
   try {
     const data = new FormData(form);
@@ -55,7 +76,7 @@ form.addEventListener("submit", async (event) => {
         destination: data.get("destination"),
         lifetimeDays: Number(data.get("lifetime")),
         inviteCode: data.get("invite") || undefined,
-        turnstileToken: data.get("cf-turnstile-response") ?? "local-dev",
+        turnstileToken: turnstileRequired ? turnstileToken : "local-dev",
       }),
     });
     if (!response.ok || !body.managementUrl) {
@@ -66,8 +87,8 @@ form.addEventListener("submit", async (event) => {
   } catch {
     setStatus(createStatus, "The service could not complete the request. No result was accepted by this page.", true);
   } finally {
-    submit.disabled = false;
-    window.turnstile?.reset();
+    if (turnstileRequired) resetTurnstile();
+    else createSubmit.disabled = false;
   }
 });
 
@@ -75,21 +96,63 @@ async function configureTurnstile(): Promise<void> {
   try {
     const { response, body } = await requestJson<{ turnstileSiteKey?: string | null; localBypass?: boolean }>("/api/config");
     if (!response.ok) throw new Error("config_failed");
-    if (body.localBypass || !body.turnstileSiteKey) return;
+    if (body.localBypass) {
+      turnstileRequired = false;
+      createSubmit.disabled = false;
+      return;
+    }
+    if (!body.turnstileSiteKey) throw new Error("sitekey_missing");
     const widget = document.querySelector<HTMLElement>("#turnstile")!;
-    widget.className = "cf-turnstile";
-    widget.dataset.sitekey = body.turnstileSiteKey;
-    widget.dataset.theme = "dark";
-    widget.dataset.action = "create_link";
-    const script = document.createElement("script");
-    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
-    script.async = true;
-    script.defer = true;
-    document.head.append(script);
+    const turnstile = await loadTurnstile();
+    turnstileWidgetId = turnstile.render(widget, {
+      sitekey: body.turnstileSiteKey,
+      theme: "dark",
+      action: "create_link",
+      "response-field": false,
+      callback: (token) => {
+        turnstileToken = token;
+        createSubmit.disabled = false;
+      },
+      "error-callback": () => {
+        turnstileToken = "";
+        createSubmit.disabled = true;
+        setStatus(createStatus, "Human verification could not be completed. Retry the verification or reload the page.", true);
+      },
+      "expired-callback": resetTurnstile,
+      "timeout-callback": resetTurnstile,
+    });
   } catch {
     setStatus(createStatus, "Human verification could not be initialized. Try again later.", true);
-    form.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled = true;
+    createSubmit.disabled = true;
   }
+}
+
+async function loadTurnstile(): Promise<TurnstileApi> {
+  if (window.turnstile) return window.turnstile;
+  const script = document.createElement("script");
+  script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+  script.async = true;
+  const loaded = new Promise<void>((resolve, reject) => {
+    const timeout = window.setTimeout(() => reject(new Error("turnstile_load_timeout")), 15_000);
+    script.addEventListener("load", () => {
+      window.clearTimeout(timeout);
+      resolve();
+    }, { once: true });
+    script.addEventListener("error", () => {
+      window.clearTimeout(timeout);
+      reject(new Error("turnstile_load_failed"));
+    }, { once: true });
+  });
+  document.head.append(script);
+  await loaded;
+  if (!window.turnstile) throw new Error("turnstile_api_missing");
+  return window.turnstile;
+}
+
+function resetTurnstile(): void {
+  turnstileToken = "";
+  createSubmit.disabled = true;
+  if (turnstileWidgetId && window.turnstile) window.turnstile.reset(turnstileWidgetId);
 }
 
 async function loadManagement(code: string, token: string): Promise<void> {
