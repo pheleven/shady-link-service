@@ -15,6 +15,7 @@ Independent Cloudflare service for expiring short links and browser-generated QR
 - Invite-only lifetimes: 90 and 180 days.
 - Eight-character random base62 codes; no custom aliases or destination mutation.
 - Creation fails closed when Google Web Risk is unavailable or reports a match.
+- Web Risk calls require an atomic D1 allowance reservation before provider contact. Production is capped at 2,800 calls per UTC day and staging at 100; exhaustion fails closed.
 - Periodic reputation checks: 72 hours for 7/30-day links and 24 hours for 90/180-day links.
 - A failed periodic check marks reputation data stale and retries in one hour; it does not disable an already-active link.
 - Reputation-blocked links return a qualified warning with required Google attribution.
@@ -39,6 +40,7 @@ Extensions set an absolute lifetime from the original creation timestamp. They m
 ## Data retention and logging
 
 - Abuse fingerprints: at most two days.
+- Web Risk allowance aggregates: UTC day and count only, retained for at most two days.
 - Reputation event hashes and categorized service errors: seven days.
 - Abuse reports: 30 days.
 - Administrative audit records: pseudonymous Access actor hash, operation, and timestamp for 30 days.

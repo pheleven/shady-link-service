@@ -1,7 +1,7 @@
 import { json, nextReputationCheck, retentionDeadline, type RedirectRecord } from "@shady/shared";
 import { blockForReputation, recordReputationEvent } from "./links";
 import type { CreatorEnv, LinkRow } from "./types";
-import { checkDestination } from "./reputation";
+import { checkDestination, isWebRiskDailyLimitExceeded } from "./reputation";
 import { commitRedirectTransition, reconcileRedirects, redirectSyncHealth, recordServiceError } from "./operations";
 import { applyRetention } from "./retention";
 
@@ -50,10 +50,12 @@ export async function runReputationChecks(env: CreatorEnv, now = new Date(), max
       if (transition.committed && !expired) {
         if (row.status === "blocked_reputation") result.restored++;
       }
-    } catch {
+    } catch (error) {
       result.failed++;
       await env.DB.prepare("UPDATE links SET reputation_status = 'stale', next_reputation_check_at = ?2 WHERE code = ?1 AND state_version = ?3 AND status IN ('active', 'blocked_reputation')").bind(row.code, new Date(now.getTime() + 3_600_000).toISOString(), row.state_version).run();
-      await recordServiceError(env, "creator", "reputation_recheck", "check_or_state_update_failed", now);
+      const budgetExhausted = isWebRiskDailyLimitExceeded(error);
+      await recordServiceError(env, "creator", "reputation_recheck", budgetExhausted ? "daily_budget_exhausted" : "check_or_state_update_failed", now);
+      if (budgetExhausted) break;
     }
   }
   return result;

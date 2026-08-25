@@ -27,6 +27,7 @@ export async function applyRetention(env: CreatorEnv, now = new Date()): Promise
   }
   await env.DB.batch([
     env.DB.prepare("DELETE FROM creation_quotas WHERE day < ?1").bind(quotaDay),
+    env.DB.prepare("DELETE FROM web_risk_daily_usage WHERE day < ?1").bind(quotaDay),
     env.DB.prepare("DELETE FROM reputation_events WHERE checked_at < ?1").bind(before(RETENTION_DAYS.reputationEvent)),
     env.DB.prepare("DELETE FROM service_errors WHERE occurred_at < ?1").bind(before(RETENTION_DAYS.serviceError)),
     env.DB.prepare("DELETE FROM reports WHERE created_at < ?1").bind(before(RETENTION_DAYS.report)),

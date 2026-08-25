@@ -62,7 +62,7 @@
         <p class="eyebrow">Data handling</p>
         <h2 id="data-policy-title">Minimal by design.</h2>
         <p>We do not collect click analytics or retain redirect request logs. Raw IP addresses are not stored. A keyed daily abuse fingerprint is retained for no more than two days.</p>
-        <p>Link records are retained while needed to operate the link and for no more than 30 days after expiration or revocation. Reputation event hashes and privacy-minimized service error categories are retained for seven days. Abuse reports are retained for 30 days. Administrative audit records retain only a pseudonymous actor hash, operation, and timestamp for 30 days.</p>
+        <p>Link records are retained while needed to operate the link and for no more than 30 days after expiration or revocation. Daily abuse and reputation allowance counters retain only a pseudonymous fingerprint and date, or a UTC date and aggregate count, for at most two days. Reputation event hashes and privacy-minimized service error categories are retained for seven days. Abuse reports are retained for 30 days. Administrative audit records retain only a pseudonymous actor hash, operation, and timestamp for 30 days.</p>
         <p>Persistent invocation logs and traces are disabled. Error logs contain operation categories and timestamps, never destination URLs, link codes, capabilities, authorization values, or raw IP addresses.</p>
         <p><strong>Distributed-state notice:</strong> Creation, expiration changes, revocation, and reputation blocking can take 60 seconds or more to become visible in every region. A revocation accepted by the control service may therefore continue redirecting briefly.</p>
       </section>

@@ -27,7 +27,8 @@
     "LOCAL_TURNSTILE_BYPASS": "false",
     "LOCAL_ACCESS_BYPASS": "false",
     "ENVIRONMENT": "staging",
-    "LOCAL_REPUTATION_BYPASS": "false"
+    "LOCAL_REPUTATION_BYPASS": "false",
+    "WEB_RISK_DAILY_LIMIT": "100"
   },
   "observability": {
     "enabled": true,

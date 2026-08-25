@@ -17,7 +17,7 @@ import {
   type ReputationResult,
 } from "@shady/shared";
 import { enforceDailyQuota, fingerprint, readJsonObject, verifyTurnstile } from "./security";
-import { checkDestination } from "./reputation";
+import { checkDestination, isWebRiskDailyLimitExceeded } from "./reputation";
 import { commitRedirectTransition, ensureRedirectSync, recordServiceError, type RedirectTransitionResult } from "./operations";
 import type { CreatorEnv, LinkRow } from "./types";
 
@@ -44,7 +44,7 @@ export async function createLink(request: Request, env: CreatorEnv): Promise<Res
 
   let reputation: ReputationResult;
   try { reputation = await checkDestination(env, destination.url, request); }
-  catch { await recordServiceError(env, "creator", "destination_reputation", "provider_unavailable"); return json({ error: "Destination reputation service is temporarily unavailable. No link was created." }, 503); }
+  catch (error) { await recordServiceError(env, "creator", "destination_reputation", isWebRiskDailyLimitExceeded(error) ? "daily_budget_exhausted" : "provider_unavailable"); return json({ error: "Destination reputation service is temporarily unavailable. No link was created." }, 503); }
   await recordReputationEvent(env.DB, null, destination.url, reputation);
   if (reputation.status === "matched") {
     return json({ error: "The destination was identified as potentially harmful. No link was created.", advisory: "https://cloud.google.com/web-risk/docs/advisory", provider: "Google" }, 422);
@@ -168,7 +168,7 @@ async function extendLink(request: Request, env: CreatorEnv, row: LinkRow): Prom
   const permitted = input.lifetimeDays <= row.max_lifetime_days;
   if (!permitted) return json({ error: "This link is not authorized for that lifetime." }, 403);
   let reputation: ReputationResult;
-  try { reputation = await checkDestination(env, row.destination, request); } catch { await recordServiceError(env, "creator", "destination_reputation", "provider_unavailable"); return json({ error: "Reputation recheck is temporarily unavailable. The link was not extended." }, 503); }
+  try { reputation = await checkDestination(env, row.destination, request); } catch (error) { await recordServiceError(env, "creator", "destination_reputation", isWebRiskDailyLimitExceeded(error) ? "daily_budget_exhausted" : "provider_unavailable"); return json({ error: "Reputation recheck is temporarily unavailable. The link was not extended." }, 503); }
   await recordReputationEvent(env.DB, row.code, row.destination, reputation);
   if (reputation.status === "matched") {
     const transition = await blockForReputation(env, row, reputation);

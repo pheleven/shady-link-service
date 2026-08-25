@@ -16,6 +16,8 @@ The test environment is isolated from production by Worker name, hostname, D1 da
 
 Do not reuse a production D1 database, KV namespace, Turnstile widget, provider credential, Access audience, or rate-limit namespace. Keep `workers_dev` and preview URLs disabled.
 
+The committed configuration caps staging Web Risk calls at 100 per UTC day and production at 2,800. These are enforced by an atomic D1 reservation before provider contact; do not raise them without reassessing the shared monthly allowance and deployment count.
+
 ## Account-side prerequisites
 
 1. Create the test D1 database and KV namespace. Replace only the matching staging placeholders in `workers/creator/wrangler.staging.jsonc` and `workers/redirect/wrangler.staging.jsonc`.

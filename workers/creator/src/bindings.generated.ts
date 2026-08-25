@@ -17,5 +17,6 @@ export interface CreatorBindings {
 	LOCAL_ACCESS_BYPASS: string;
 	ENVIRONMENT: string;
 	LOCAL_REPUTATION_BYPASS: string;
+	WEB_RISK_DAILY_LIMIT: string;
 	REPUTATION: Service /* entrypoint ReputationService from shady-link-reputation */;
 }
