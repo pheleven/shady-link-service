@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="description" content="Create expiring shady.link short URLs and downloadable QR codes." />
+    <meta name="referrer" content="no-referrer" />
+    <title>Make a shady.link</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header><a class="brand" href="https://www.shady.link/">shady<span>.</span>link</a><p>Short-lived by default. Less suspicious by design.</p></header>
+    <main>
+      <section class="intro">
+        <p class="eyebrow">Link utility / isolated service</p>
+        <h1>Make a shorter<br /><em>shady link.</em></h1>
+        <p>Every destination is checked against a known-threat reputation service before creation. A clean result is not a guarantee of safety.</p>
+      </section>
+
+      <section class="panel" id="creator-panel">
+        <form id="create-form">
+          <label for="destination">Destination URL</label>
+          <input id="destination" name="destination" type="url" maxlength="4096" required placeholder="https://example.com/a/very/long/path" autocomplete="off" />
+
+          <fieldset>
+            <legend>Lifetime</legend>
+            <div class="lifetime-grid">
+              <label><input type="radio" name="lifetime" value="1" /><span>1 day</span></label>
+              <label><input type="radio" name="lifetime" value="7" /><span>7 days</span></label>
+              <label><input type="radio" name="lifetime" value="30" checked /><span>30 days</span></label>
+              <label><input type="radio" name="lifetime" value="90" /><span>90 days <small>Invite</small></span></label>
+              <label><input type="radio" name="lifetime" value="180" /><span>180 days <small>Invite</small></span></label>
+            </div>
+          </fieldset>
+
+          <div id="invite-row" hidden><label for="invite">Invite code</label><input id="invite" name="invite" type="password" autocomplete="off" /></div>
+          <div id="turnstile"></div>
+          <button class="button" type="submit">Check and create <span>↗</span></button>
+          <p class="status" id="create-status" aria-live="polite"></p>
+        </form>
+
+        <div class="privacy-note">
+          <p><strong>Before you submit</strong></p>
+          <p>The complete destination is sent to Google Web Risk for reputation checking. Do not submit URLs containing credentials, reset tokens, signatures, or other private query data.</p>
+        </div>
+
+      </section>
+
+      <section class="panel" id="manage-panel" hidden>
+        <p class="eyebrow">Private management capability</p>
+        <h2>Manage this link.</h2>
+        <p class="status" id="manage-status" aria-live="polite">Loading…</p>
+        <dl id="link-details"></dl>
+        <a id="short-url" class="short-url" href="#"></a>
+        <div id="qr-preview" aria-label="QR code preview"></div>
+        <div class="actions"><button class="button secondary" id="download-svg">Download SVG</button><button class="button secondary" id="download-png">Download PNG</button></div>
+        <div class="management"><strong>Save your private management link.</strong><p>The capability has been removed from browser history. Save this displayed link now; it is required to return, extend, or revoke the short link.</p><code id="management-url"></code><button class="button secondary" id="copy-management" type="button">Copy management link</button></div>
+        <div class="actions"><select id="extend-days" aria-label="Extension lifetime"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="180">180 days</option></select><button class="button" id="extend">Recheck and extend</button><button class="button danger" id="delete">Delete link</button></div>
+      </section>
+
+      <section class="data-policy" aria-labelledby="data-policy-title">
+        <p class="eyebrow">Data handling</p>
+        <h2 id="data-policy-title">Minimal by design.</h2>
+        <p>We do not collect click analytics or retain redirect request logs. Raw IP addresses are not stored. A keyed daily abuse fingerprint is retained for no more than two days.</p>
+        <p>Link records are retained while needed to operate the link and for no more than 30 days after expiration or revocation. Reputation event hashes and privacy-minimized service error categories are retained for seven days. Abuse reports are retained for 30 days. Administrative audit records retain only a pseudonymous actor hash, operation, and timestamp for 30 days.</p>
+        <p>Persistent invocation logs and traces are disabled. Error logs contain operation categories and timestamps, never destination URLs, link codes, capabilities, authorization values, or raw IP addresses.</p>
+        <p><strong>Distributed-state notice:</strong> Creation, expiration changes, revocation, and reputation blocking can take 60 seconds or more to become visible in every region. A revocation accepted by the control service may therefore continue redirecting briefly.</p>
+      </section>
+    </main>
+    <footer><p>Reputation checks can miss harmful destinations and can classify benign destinations in error.</p><p>Advisory data provided by <a href="https://cloud.google.com/web-risk/docs/advisory">Google Web Risk</a>.</p></footer>
+    <script type="module" src="/src/app.ts"></script>
+  </body>
+</html>

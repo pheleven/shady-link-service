@@ -1,0 +1,35 @@
+{
+  "name": "shady-link-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "workers/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @shady/creator-ui && npm run typecheck",
+    "typecheck": "npm run types:check && npm run config:check && tsc --noEmit && tsc --noEmit -p apps/creator/tsconfig.json",
+    "types:generate": "node scripts/generate-bindings.mjs",
+    "types:check": "node scripts/generate-bindings.mjs --check",
+    "config:check": "node scripts/check-staging-config.mjs",
+    "test": "npm run test:unit && npm run test:workers",
+    "test:unit": "vitest run tests/*.test.ts",
+    "test:workers": "vitest run --config vitest.workers.config.ts",
+    "test:browser": "playwright test",
+    "test:all": "npm test && npm run test:browser",
+    "audit:prod": "npm audit --omit=dev",
+    "dry-run:staging": "npm run build -w @shady/creator-ui && wrangler deploy --dry-run -c workers/reputation/wrangler.staging.jsonc && wrangler deploy --dry-run -c workers/creator/wrangler.staging.jsonc && wrangler deploy --dry-run -c workers/redirect/wrangler.staging.jsonc",
+    "dev:creator": "npm run build -w @shady/creator-ui && wrangler dev -c workers/creator/wrangler.jsonc --local-upstream localhost --port 8788",
+    "dev:redirect": "wrangler dev -c workers/redirect/wrangler.jsonc --port 8787"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.0.0",
+    "@cloudflare/workers-types": "5.20260825.1",
+    "@playwright/test": "1.62.1",
+    "typescript": "7.0.2",
+    "vitest": "4.1.11",
+    "wrangler": "4.126.0"
+  }
+}

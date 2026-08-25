@@ -1,0 +1,13 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "shady-link-redirect-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-23",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "test.shady.link", "custom_domain": true }],
+  "kv_namespaces": [{ "binding": "LINKS", "id": "REPLACE_WITH_STAGING_KV_NAMESPACE_ID" }],
+  "vars": { "PERSONAL_SITE_URL": "https://www.shady.link/" },
+  "limits": { "cpu_ms": 10 },
+  "observability": { "enabled": false }
+}

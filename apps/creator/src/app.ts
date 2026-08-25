@@ -1,0 +1,182 @@
+import QRCode from "qrcode";
+
+interface CreateResponse { shortUrl?: string; expiresAt?: string; managementUrl?: string; error?: string }
+interface LinkDetails {
+  code: string;
+  destination: string;
+  createdAt: string;
+  expiresAt: string;
+  status: string;
+  lifetimeDays: number;
+  maxLifetimeDays: number;
+  accessClass: "public" | "invite";
+  reputation: { status: string; checkedAt: string | null };
+}
+interface TurnstileApi { reset(widgetId?: string): void }
+
+declare global { interface Window { turnstile?: TurnstileApi } }
+
+const createPanel = document.querySelector<HTMLElement>("#creator-panel")!;
+const managePanel = document.querySelector<HTMLElement>("#manage-panel")!;
+const form = document.querySelector<HTMLFormElement>("#create-form")!;
+const createStatus = document.querySelector<HTMLElement>("#create-status")!;
+const inviteRow = document.querySelector<HTMLElement>("#invite-row")!;
+let currentShortUrl = "";
+let currentExpiresAt = "";
+let currentSvg = "";
+
+document.querySelectorAll<HTMLInputElement>('input[name="lifetime"]').forEach((input) => input.addEventListener("change", () => {
+  inviteRow.hidden = Number(input.value) < 90 || !input.checked;
+}));
+
+const managementRoute = location.pathname.match(/^\/manage\/([0-9A-Za-z]{8})$/);
+if (managementRoute) {
+  const token = new URLSearchParams(location.hash.slice(1)).get("token");
+  history.replaceState(null, "", `${location.pathname}${location.search}`);
+  createPanel.hidden = true;
+  managePanel.hidden = false;
+  if (token) void loadManagement(managementRoute[1]!, token);
+  else setStatus(document.querySelector<HTMLElement>("#manage-status")!, "The private management capability is missing. Use the complete link you saved when the short link was created.", true);
+} else {
+  void configureTurnstile();
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  submit.disabled = true;
+  setStatus(createStatus, "Checking destination reputation…");
+  try {
+    const data = new FormData(form);
+    const { response, body } = await requestJson<CreateResponse>("/api/links", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        destination: data.get("destination"),
+        lifetimeDays: Number(data.get("lifetime")),
+        inviteCode: data.get("invite") || undefined,
+        turnstileToken: data.get("cf-turnstile-response") ?? "local-dev",
+      }),
+    });
+    if (!response.ok || !body.managementUrl) {
+      setStatus(createStatus, body.error ?? "Link creation failed.", true);
+      return;
+    }
+    location.assign(body.managementUrl);
+  } catch {
+    setStatus(createStatus, "The service could not complete the request. No result was accepted by this page.", true);
+  } finally {
+    submit.disabled = false;
+    window.turnstile?.reset();
+  }
+});
+
+async function configureTurnstile(): Promise<void> {
+  try {
+    const { response, body } = await requestJson<{ turnstileSiteKey?: string | null; localBypass?: boolean }>("/api/config");
+    if (!response.ok) throw new Error("config_failed");
+    if (body.localBypass || !body.turnstileSiteKey) return;
+    const widget = document.querySelector<HTMLElement>("#turnstile")!;
+    widget.className = "cf-turnstile";
+    widget.dataset.sitekey = body.turnstileSiteKey;
+    widget.dataset.theme = "dark";
+    widget.dataset.action = "create_link";
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+    script.async = true;
+    script.defer = true;
+    document.head.append(script);
+  } catch {
+    setStatus(createStatus, "Human verification could not be initialized. Try again later.", true);
+    form.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled = true;
+  }
+}
+
+async function loadManagement(code: string, token: string): Promise<void> {
+  const manageStatus = document.querySelector<HTMLElement>("#manage-status")!;
+  const privateUrl = `${location.origin}/manage/${code}#token=${encodeURIComponent(token)}`;
+  const management = document.querySelector<HTMLElement>("#management-url")!;
+  management.textContent = privateUrl;
+  document.querySelector("#copy-management")?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(privateUrl);
+      setStatus(manageStatus, "Management link copied.");
+    } catch {
+      setStatus(manageStatus, "Copy was blocked by the browser. Select and copy the displayed link manually.", true);
+    }
+  });
+
+  const load = async (): Promise<LinkDetails | null> => {
+    try {
+      const { response, body } = await requestJson<LinkDetails & { error?: string }>(`/api/links/${code}`, { headers: { authorization: `Bearer ${token}` } });
+      if (!response.ok || !body.code || !body.destination || !body.createdAt || !body.expiresAt || !body.reputation) {
+        setStatus(manageStatus, body.error ?? "Unable to load link.", true);
+        return null;
+      }
+      const details = body as LinkDetails;
+      setStatus(manageStatus, "Management capability accepted.");
+      document.querySelector<HTMLElement>("#link-details")!.innerHTML = `<dt>Short link</dt><dd>https://shady.link/${escapeHtml(details.code)}</dd><dt>Destination</dt><dd>${escapeHtml(details.destination)}</dd><dt>Created</dt><dd>${escapeHtml(formatDate(details.createdAt))}</dd><dt>Expires</dt><dd>${escapeHtml(formatDate(details.expiresAt))}</dd><dt>Status</dt><dd>${escapeHtml(details.status)}</dd><dt>Last check</dt><dd>${escapeHtml(details.reputation.checkedAt ? formatDate(details.reputation.checkedAt) : "Pending")}</dd>`;
+      currentShortUrl = `https://shady.link/${details.code}`;
+      currentExpiresAt = details.expiresAt;
+      currentSvg = await QRCode.toString(currentShortUrl, { type: "svg", errorCorrectionLevel: "M", margin: 4, color: { dark: "#0e1110", light: "#e8e2d6" } });
+      const short = document.querySelector<HTMLAnchorElement>("#short-url")!;
+      short.textContent = currentShortUrl;
+      short.href = currentShortUrl;
+      document.querySelector<HTMLElement>("#qr-preview")!.innerHTML = currentSvg;
+      document.querySelectorAll<HTMLOptionElement>("#extend-days option").forEach((option) => {
+        const candidateExpiry = new Date(details.createdAt).getTime() + Number(option.value) * 86_400_000;
+        option.disabled = Number(option.value) > details.maxLifetimeDays || candidateExpiry <= new Date(details.expiresAt).getTime();
+      });
+      const firstEnabled = document.querySelector<HTMLOptionElement>("#extend-days option:not(:disabled)");
+      if (firstEnabled) firstEnabled.selected = true;
+      document.querySelector<HTMLButtonElement>("#extend")!.disabled = !firstEnabled;
+      return details;
+    } catch {
+      setStatus(manageStatus, "The service could not load this link.", true);
+      return null;
+    }
+  };
+
+  await load();
+  document.querySelector("#extend")?.addEventListener("click", async () => {
+    setStatus(manageStatus, "Rechecking destination…");
+    const lifetimeDays = Number(document.querySelector<HTMLSelectElement>("#extend-days")!.value);
+    try {
+      const { response, body } = await requestJson<{ error?: string }>(`/api/links/${code}`, { method: "PATCH", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ lifetimeDays }) });
+      if (!response.ok) setStatus(manageStatus, body.error ?? "Extension failed.", true);
+      else await load();
+    } catch {
+      setStatus(manageStatus, "Extension failed because the service did not return a valid response.", true);
+    }
+  });
+  document.querySelector("#delete")?.addEventListener("click", async () => {
+    if (!confirm("Revoke this link? This cannot be undone.")) return;
+    try {
+      const { response, body } = await requestJson<{ notice?: string; error?: string }>(`/api/links/${code}`, { method: "DELETE", headers: { authorization: `Bearer ${token}` } });
+      setStatus(manageStatus, response.ok ? body.notice ?? "Revocation accepted." : body.error ?? "Revocation failed.", !response.ok);
+    } catch {
+      setStatus(manageStatus, "Revocation status could not be confirmed. Check again before relying on it.", true);
+    }
+  });
+}
+
+document.querySelector("#download-svg")?.addEventListener("click", () => download(new Blob([currentSvg], { type: "image/svg+xml" }), fileName("svg")));
+document.querySelector("#download-png")?.addEventListener("click", async () => {
+  const dataUrl = await QRCode.toDataURL(currentShortUrl, { width: 1200, errorCorrectionLevel: "M", margin: 4, color: { dark: "#0e1110", light: "#e8e2d6" } });
+  download(await (await fetch(dataUrl)).blob(), fileName("png"));
+});
+
+async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise<{ response: Response; body: Partial<T> & { error?: string } }> {
+  const response = await fetch(input, init);
+  const text = await response.text();
+  let body: unknown;
+  try { body = JSON.parse(text); } catch { throw new Error("invalid_json_response"); }
+  if (body === null || typeof body !== "object" || Array.isArray(body)) throw new Error("invalid_json_response");
+  return { response, body: body as Partial<T> & { error?: string } };
+}
+
+function setStatus(element: HTMLElement, message: string, error = false): void { element.textContent = message; element.classList.toggle("error", error); }
+function formatDate(value: string): string { return new Date(value).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }); }
+function fileName(extension: string): string { const date = currentExpiresAt.slice(0, 10); const code = currentShortUrl.split("/").pop(); return `shady-link-${code}-expires-${date}.${extension}`; }
+function download(blob: Blob, name: string): void { const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); }
+function escapeHtml(value: string): string { return value.replace(/[&<>'"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character]!); }

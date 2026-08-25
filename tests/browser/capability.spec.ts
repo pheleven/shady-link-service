@@ -1,0 +1,62 @@
+import { expect, test } from "@playwright/test";
+
+const code = "aB123456";
+const token = "private-management-capability";
+const details = {
+  code,
+  destination: "https://example.com/path",
+  createdAt: "2026-08-23T00:00:00.000Z",
+  expiresAt: "2026-09-22T00:00:00.000Z",
+  status: "active",
+  lifetimeDays: 30,
+  maxLifetimeDays: 30,
+  accessClass: "public",
+  reputation: { status: "no_match", checkedAt: "2026-08-23T00:00:00.000Z" },
+};
+
+test("management clears the fragment before API use and makes no third-party requests", async ({ page }) => {
+  const requests: string[] = [];
+  let urlAtApiRequest = "";
+  page.on("request", (request) => requests.push(request.url()));
+  await page.route(`**/api/links/${code}`, async (route) => {
+    urlAtApiRequest = page.url();
+    expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(details) });
+  });
+
+  await page.goto(`/manage/${code}#token=${token}`);
+  await expect(page.locator("#manage-status")).toContainText("accepted");
+  expect(new URL(page.url()).hash).toBe("");
+  expect(new URL(urlAtApiRequest).hash).toBe("");
+  expect(requests.filter((url) => new URL(url).hostname !== "127.0.0.1")).toEqual([]);
+  expect(requests.some((url) => url.includes("/api/config"))).toBe(false);
+  expect(requests.some((url) => url.includes("challenges.cloudflare.com"))).toBe(false);
+});
+
+test("creation leaves the challenged page before displaying the capability", async ({ page }) => {
+  await page.route("**/api/config", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ localBypass: true }) }));
+  await page.route("**/api/links", (route) => route.fulfill({
+    status: 201,
+    contentType: "application/json",
+    body: JSON.stringify({ shortUrl: `https://shady.link/${code}`, expiresAt: details.expiresAt, managementUrl: `/manage/${code}#token=${token}` }),
+  }));
+  await page.route(`**/api/links/${code}`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(details) }));
+
+  await page.goto("/");
+  await page.locator("#destination").fill("https://example.com/path");
+  await page.locator("#create-form button[type=submit]").click();
+  await expect(page).toHaveURL(new RegExp(`/manage/${code}$`));
+  await expect(page.locator("#management-url")).toContainText(`#token=${token}`);
+  expect(new URL(page.url()).hash).toBe("");
+});
+
+test("creation recovers its controls after a transport failure", async ({ page }) => {
+  await page.route("**/api/config", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ localBypass: true }) }));
+  await page.route("**/api/links", (route) => route.abort("failed"));
+  await page.goto("/");
+  await page.locator("#destination").fill("https://example.com/path");
+  const submit = page.locator("#create-form button[type=submit]");
+  await submit.click();
+  await expect(page.locator("#create-status")).toContainText("could not complete");
+  await expect(submit).toBeEnabled();
+});

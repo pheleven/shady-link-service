@@ -1,0 +1,6 @@
+zone_id           = "REPLACE_WITH_ZONE_ID"
+application_name  = "shady.link staging administration"
+creator_hostname  = "make-test.shady.link"
+admin_emails      = ["admin@example.com"]
+allowed_idp_ids   = ["REPLACE_WITH_IDP_ID"]
+access_team_domain = "https://REPLACE_WITH_TEAM_NAME.cloudflareaccess.com"
