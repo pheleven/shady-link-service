@@ -28,8 +28,8 @@
               <label><input type="radio" name="lifetime" value="1" /><span>1 day</span></label>
               <label><input type="radio" name="lifetime" value="7" /><span>7 days</span></label>
               <label><input type="radio" name="lifetime" value="30" checked /><span>30 days</span></label>
-              <label><input type="radio" name="lifetime" value="90" /><span>90 days <small>Invite</small></span></label>
-              <label><input type="radio" name="lifetime" value="180" /><span>180 days <small>Invite</small></span></label>
+              <label><input type="radio" name="lifetime" value="90" /><span>90 days <small>Invite required</small></span></label>
+              <label><input type="radio" name="lifetime" value="180" /><span>180 days <small>Invite required</small></span></label>
             </div>
           </fieldset>
 
@@ -55,6 +55,7 @@
         <div id="qr-preview" aria-label="QR code preview"></div>
         <div class="actions"><button class="button secondary" id="download-svg">Download SVG</button><button class="button secondary" id="download-png">Download PNG</button></div>
         <div class="management"><strong>Save your private management link.</strong><p>The capability has been removed from browser history. Save this displayed link now; it is required to return, extend, or revoke the short link.</p><code id="management-url"></code><button class="button secondary" id="copy-management" type="button">Copy management link</button></div>
+        <p class="status" id="extension-authorization"></p>
         <div class="actions"><select id="extend-days" aria-label="Extension lifetime"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="180">180 days</option></select><button class="button" id="extend">Recheck and extend</button><button class="button danger" id="delete">Delete link</button></div>
         <p class="status" id="extension-status" aria-live="polite"></p>
       </section>

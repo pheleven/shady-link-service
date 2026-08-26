@@ -27,8 +27,11 @@ test("management clears the fragment before API use and makes no third-party req
 
   await page.goto(`/manage/${code}#token=${token}`);
   await expect(page.locator("#manage-status")).toContainText("accepted");
+  await expect(page.locator("#extension-authorization")).toContainText("Authorized maximum: 30 days");
   await expect(page.locator("#extension-status")).toContainText("cannot extend beyond 30 days");
-  await expect(page.locator("#extend")).toBeDisabled();
+  await expect(page.locator("#extend-days")).toBeHidden();
+  await expect(page.locator("#extend")).toBeHidden();
+  await expect(page.locator("#delete")).toBeVisible();
   expect(new URL(page.url()).hash).toBe("");
   expect(new URL(urlAtApiRequest).hash).toBe("");
   expect(requests.filter((url) => new URL(url).hostname !== "127.0.0.1")).toEqual([]);
@@ -46,6 +49,20 @@ test("sticky intro does not overlap the data policy", async ({ page }) => {
   expect(intro).not.toBeNull();
   expect(policy).not.toBeNull();
   expect(intro!.y + intro!.height).toBeLessThanOrEqual(policy!.y);
+});
+
+test("management shows only valid extensions within the original authorization", async ({ page }) => {
+  await page.route(`**/api/links/${code}`, (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ ...details, lifetimeDays: 1, expiresAt: "2026-08-24T00:00:00.000Z" }),
+  }));
+  await page.goto(`/manage/${code}#token=${token}`);
+  await expect(page.locator("#extension-authorization")).toContainText("Authorized maximum: 30 days");
+  expect(await page.locator("#extend-days option").evaluateAll((options) => options.filter((option) => !option.hidden).map((option) => option.value))).toEqual(["7", "30"]);
+  await expect(page.locator("#extend-days")).toBeVisible();
+  await expect(page.locator("#extend")).toBeVisible();
+  await expect(page.locator("#extension-status")).toBeEmpty();
 });
 
 test("creation leaves the challenged page before displaying the capability", async ({ page }) => {

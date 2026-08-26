@@ -193,13 +193,19 @@ async function loadManagement(code: string, token: string): Promise<void> {
       short.textContent = currentShortUrl;
       short.href = currentShortUrl;
       document.querySelector<HTMLElement>("#qr-preview")!.innerHTML = currentSvg;
+      setStatus(document.querySelector<HTMLElement>("#extension-authorization")!, `Authorized maximum: ${details.maxLifetimeDays} days from original creation.`);
       document.querySelectorAll<HTMLOptionElement>("#extend-days option").forEach((option) => {
         const candidateExpiry = new Date(details.createdAt).getTime() + Number(option.value) * 86_400_000;
         option.disabled = Number(option.value) > details.maxLifetimeDays || candidateExpiry <= new Date(details.expiresAt).getTime();
+        option.hidden = option.disabled;
       });
       const firstEnabled = document.querySelector<HTMLOptionElement>("#extend-days option:not(:disabled)");
       if (firstEnabled) firstEnabled.selected = true;
-      document.querySelector<HTMLButtonElement>("#extend")!.disabled = !firstEnabled;
+      const extendSelect = document.querySelector<HTMLSelectElement>("#extend-days")!;
+      const extendButton = document.querySelector<HTMLButtonElement>("#extend")!;
+      extendSelect.hidden = !firstEnabled;
+      extendButton.hidden = !firstEnabled;
+      extendButton.disabled = !firstEnabled;
       setStatus(document.querySelector<HTMLElement>("#extension-status")!, firstEnabled ? "" : `Maximum authorized lifetime reached. This link cannot extend beyond ${details.maxLifetimeDays} days from its original creation time.`);
       return details;
     } catch {
