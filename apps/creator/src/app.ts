@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 interface CreateResponse { shortUrl?: string; expiresAt?: string; managementUrl?: string; error?: string }
 interface LinkDetails {
   code: string;
+  shortUrl: string;
   destination: string;
   createdAt: string;
   expiresAt: string;
@@ -178,14 +179,14 @@ async function loadManagement(code: string, token: string): Promise<void> {
   const load = async (): Promise<LinkDetails | null> => {
     try {
       const { response, body } = await requestJson<LinkDetails & { error?: string }>(`/api/links/${code}`, { headers: { authorization: `Bearer ${token}` } });
-      if (!response.ok || !body.code || !body.destination || !body.createdAt || !body.expiresAt || !body.reputation) {
+      if (!response.ok || !body.code || !body.shortUrl || !validShortUrl(body.shortUrl, body.code) || !body.destination || !body.createdAt || !body.expiresAt || !body.reputation) {
         setStatus(manageStatus, body.error ?? "Unable to load link.", true);
         return null;
       }
       const details = body as LinkDetails;
       setStatus(manageStatus, "Management capability accepted.");
-      document.querySelector<HTMLElement>("#link-details")!.innerHTML = `<dt>Short link</dt><dd>https://shady.link/${escapeHtml(details.code)}</dd><dt>Destination</dt><dd>${escapeHtml(details.destination)}</dd><dt>Created</dt><dd>${escapeHtml(formatDate(details.createdAt))}</dd><dt>Expires</dt><dd>${escapeHtml(formatDate(details.expiresAt))}</dd><dt>Status</dt><dd>${escapeHtml(details.status)}</dd><dt>Last check</dt><dd>${escapeHtml(details.reputation.checkedAt ? formatDate(details.reputation.checkedAt) : "Pending")}</dd>`;
-      currentShortUrl = `https://shady.link/${details.code}`;
+      currentShortUrl = details.shortUrl;
+      document.querySelector<HTMLElement>("#link-details")!.innerHTML = `<dt>Short link</dt><dd>${escapeHtml(currentShortUrl)}</dd><dt>Destination</dt><dd>${escapeHtml(details.destination)}</dd><dt>Created</dt><dd>${escapeHtml(formatDate(details.createdAt))}</dd><dt>Expires</dt><dd>${escapeHtml(formatDate(details.expiresAt))}</dd><dt>Status</dt><dd>${escapeHtml(details.status)}</dd><dt>Last check</dt><dd>${escapeHtml(details.reputation.checkedAt ? formatDate(details.reputation.checkedAt) : "Pending")}</dd>`;
       currentExpiresAt = details.expiresAt;
       currentSvg = await QRCode.toString(currentShortUrl, { type: "svg", errorCorrectionLevel: "M", margin: 4, color: { dark: "#0e1110", light: "#e8e2d6" } });
       const short = document.querySelector<HTMLAnchorElement>("#short-url")!;
@@ -245,6 +246,12 @@ async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Pro
 }
 
 function setStatus(element: HTMLElement, message: string, error = false): void { element.textContent = message; element.classList.toggle("error", error); }
+function validShortUrl(value: string, code: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))) && !url.username && !url.password && !url.search && !url.hash && url.pathname === `/${code}`;
+  } catch { return false; }
+}
 function formatDate(value: string): string { return new Date(value).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }); }
 function fileName(extension: string): string { const date = currentExpiresAt.slice(0, 10); const code = currentShortUrl.split("/").pop(); return `shady-link-${code}-expires-${date}.${extension}`; }
 function download(blob: Blob, name: string): void { const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); }

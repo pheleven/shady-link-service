@@ -4,6 +4,7 @@ const code = "aB123456";
 const token = "private-management-capability";
 const details = {
   code,
+  shortUrl: `https://test.shady.link/${code}`,
   destination: "https://example.com/path",
   createdAt: "2026-08-23T00:00:00.000Z",
   expiresAt: "2026-09-22T00:00:00.000Z",
@@ -47,6 +48,7 @@ test("creation leaves the challenged page before displaying the capability", asy
   await page.locator("#create-form button[type=submit]").click();
   await expect(page).toHaveURL(new RegExp(`/manage/${code}$`));
   await expect(page.locator("#management-url")).toContainText(`#token=${token}`);
+  await expect(page.locator("#short-url")).toHaveAttribute("href", `https://test.shady.link/${code}`);
   expect(new URL(page.url()).hash).toBe("");
 });
 

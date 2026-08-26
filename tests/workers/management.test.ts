@@ -8,6 +8,16 @@ import { creatorEnv, resetDatabase, seedLink } from "./helpers";
 describe("link management", () => {
   beforeEach(resetDatabase);
 
+  it("returns the environment-specific short URL", async () => {
+    const token = "management-secret";
+    const code = await seedLink({ tokenHash: await sha256(token) });
+    const response = await manageLink(new Request(`https://make-test.shady.link/api/links/${code}`, {
+      headers: { authorization: `Bearer ${token}` },
+    }), creatorEnv({ SHORT_BASE_URL: "https://test.shady.link" }), code);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ shortUrl: `https://test.shady.link/${code}` });
+  });
+
   it("anchors an extension to the original creation time", async () => {
     const token = "management-secret";
     const code = await seedLink({

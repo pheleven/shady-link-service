@@ -151,7 +151,7 @@ export async function authenticateManagement(request: Request, env: CreatorEnv, 
 export async function manageLink(request: Request, env: CreatorEnv, code: string): Promise<Response> {
   const row = await authenticateManagement(request, env, code);
   if (!row) return json({ error: "Not authorized." }, 401);
-  if (request.method === "GET") return json({ code: row.code, destination: row.destination, createdAt: row.created_at, expiresAt: row.expires_at, status: row.status, lifetimeDays: row.lifetime_days, maxLifetimeDays: row.max_lifetime_days, accessClass: row.access_class, reputation: { status: row.reputation_status, checkedAt: row.reputation_checked_at } });
+  if (request.method === "GET") return json({ code: row.code, shortUrl: shortUrl(env, row.code), destination: row.destination, createdAt: row.created_at, expiresAt: row.expires_at, status: row.status, lifetimeDays: row.lifetime_days, maxLifetimeDays: row.max_lifetime_days, accessClass: row.access_class, reputation: { status: row.reputation_status, checkedAt: row.reputation_checked_at } });
   if (request.method === "DELETE") {
     const applied = await revokeLink(env, row);
     return json({ revoked: true, propagationPending: !applied, notice: "Revocation can take 60 seconds or more to reach every region." }, 202);
@@ -185,7 +185,11 @@ async function extendLink(request: Request, env: CreatorEnv, row: LinkRow): Prom
     env.DB.prepare(`UPDATE links SET expires_at = ?2, lifetime_days = ?3, reputation_status = 'no_match', reputation_threat_types = '[]', reputation_checked_at = ?4, reputation_valid_until = NULL, next_reputation_check_at = ?5, delete_after = ?6, state_version = ?7, desired_redirect_record = ?8 WHERE code = ?1 AND status = 'active' AND state_version = ?9`)
       .bind(row.code, expiresAt, input.lifetimeDays, reputation.checkedAt, nextCheckAt, retentionDeadline(new Date(expiresAt)), nextVersion, JSON.stringify(redirect), row.state_version), now);
   if (!transition.committed) return json({ error: "The link changed while it was being checked. Reload and try again." }, 409);
-  return json({ shortUrl: `${env.SHORT_BASE_URL ?? "https://shady.link"}/${row.code}`, expiresAt, propagationPending: !transition.synced, notice: "Expiration changes can take 60 seconds or more to reach every region." });
+  return json({ shortUrl: shortUrl(env, row.code), expiresAt, propagationPending: !transition.synced, notice: "Expiration changes can take 60 seconds or more to reach every region." });
+}
+
+function shortUrl(env: CreatorEnv, code: string): string {
+  return `${(env.SHORT_BASE_URL ?? "https://shady.link").replace(/\/+$/, "")}/${code}`;
 }
 
 export async function blockForReputation(env: CreatorEnv, row: Pick<LinkRow, "code" | "destination" | "expires_at" | "state_version">, reputation: ReputationResult): Promise<RedirectTransitionResult> {
