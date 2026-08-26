@@ -22,7 +22,7 @@ Independent Cloudflare service for expiring short links and browser-generated QR
 - Management tokens are returned once in a URL fragment and stored only as SHA-256 hashes.
 - Management routes clear the fragment before API use and load no third-party executable content. Creation moves to that first-party-only route before displaying the capability.
 - Redirect records remain as tombstones for 30 days after logical expiration, allowing `410 Gone` responses.
-- No click analytics, destination fetching, previewing, screenshots, or raw-IP storage.
+- No application click tracking, per-click redirect records, destination fetching, previewing, or screenshots. The application does not write raw IP addresses to D1, KV, or custom logs; Cloudflare processes client IPs for delivery, rate limiting, Turnstile, aggregate metrics, and other platform functions.
 - Destination address literals must be global unicast. Hostnames are not resolved or fetched by the service.
 - Reports require a retained link, are deduplicated per daily reporter fingerprint and code, and have a 1,000-report UTC daily service ceiling.
 - Public management requests are throttled before capability hashing or D1 access using per-client and coarse service rate-limit bindings.
@@ -39,14 +39,14 @@ Extensions set an absolute lifetime from the original creation timestamp. They m
 
 ## Data retention and logging
 
-- Abuse fingerprints: at most two days.
-- Web Risk allowance aggregates: UTC day and count only, retained for at most two days.
-- Reputation event hashes and categorized service errors: seven days.
-- Abuse reports: 30 days.
-- Administrative audit records: pseudonymous Access actor hash, operation, and timestamp for 30 days.
-- Link data: while active and at most 30 days after expiration or revocation, except while a redirect reconciliation item is pending.
-- Redirect/reputation Worker observability, creator invocation logs, and traces: disabled.
-- Creator custom error logs: component, operation, category, timestamp, and aggregate backlog metrics only. No URL, code, capability, credential, token, request body, report detail, or raw IP is permitted.
+- Abuse fingerprints and Web Risk allowance aggregates: current and preceding UTC date. Fingerprints are daily HMACs; allowance records contain only UTC date and aggregate count.
+- Reputation events, including short code, destination hash, result, threat types, and timestamp, and categorized service errors: scheduled for deletion after seven days.
+- Abuse reports and pseudonymous administrative actor/operation audit records: scheduled for deletion after 30 days.
+- Link data: while active, then scheduled for deletion 30 days after expiration or revocation. Hourly cleanup can add about one hour, and unresolved redirect reconciliation can delay deletion.
+- Persistent observability is disabled for all service Workers. Temporary live-log sessions can expose request URLs while an operator is actively connected; Cloudflare states that live logging does not store those events. Aggregate Cloudflare platform metrics remain available.
+- D1 Time Travel is always enabled by Cloudflare and can preserve recoverable history after application deletion for seven days on Workers Free or 30 days on Workers Paid.
+- Cloudflare currently injects Network Error Logging headers for the zone. Supporting browsers can report failed-request URLs and network conditions to Cloudflare; Cloudflare states that the NEL pipeline does not log client IP addresses or share reports with third parties.
+- The Google Web Risk Lookup API receives each complete submitted destination URL.
 
 The public creator page contains the same operational disclosure. Local procedures are kept in ignored `.local/` files.
 
@@ -150,4 +150,4 @@ Other operations:
 - A `no_match` response means only that no known threat matched at check time. It is never presented as a safety guarantee.
 - Do not automatically submit destinations to active scanners. This implementation does not fetch destination content or follow redirect chains.
 - Rate limiting is intentionally not used for exact invitation accounting; D1 conditionally decrements invite use.
-- Configure Workers CPU limits, billing notifications, log redaction, and a tested D1 Time Travel rollback procedure before launch.
+- Confirm the account's plan-level Workers CPU enforcement, configure available billing notifications, and rehearse D1 Time Travel rollback against a non-production database before launch.

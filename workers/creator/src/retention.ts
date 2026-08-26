@@ -5,7 +5,7 @@ import type { RedirectRecord } from "@shady/shared";
 const DAY_MS = 86_400_000;
 
 export const RETENTION_DAYS = {
-  quota: 2,
+  quotaUtcDates: 2,
   reputationEvent: 7,
   serviceError: 7,
   report: 30,
@@ -15,7 +15,7 @@ export const RETENTION_DAYS = {
 
 export async function applyRetention(env: CreatorEnv, now = new Date()): Promise<void> {
   const before = (days: number) => new Date(now.getTime() - days * DAY_MS).toISOString();
-  const quotaDay = before(RETENTION_DAYS.quota).slice(0, 10);
+  const oldestQuotaDay = before(RETENTION_DAYS.quotaUtcDates - 1).slice(0, 10);
   const expired = await env.DB.prepare("SELECT code, expires_at, state_version FROM links WHERE status = 'active' AND expires_at <= ?1 ORDER BY expires_at LIMIT 100")
     .bind(now.toISOString()).all<{ code: string; expires_at: string; state_version: number }>();
   for (const row of expired.results) {
@@ -26,8 +26,8 @@ export async function applyRetention(env: CreatorEnv, now = new Date()): Promise
         .bind(row.code, now.toISOString(), nextVersion, JSON.stringify(record), row.state_version), now);
   }
   await env.DB.batch([
-    env.DB.prepare("DELETE FROM creation_quotas WHERE day < ?1").bind(quotaDay),
-    env.DB.prepare("DELETE FROM web_risk_daily_usage WHERE day < ?1").bind(quotaDay),
+    env.DB.prepare("DELETE FROM creation_quotas WHERE day < ?1").bind(oldestQuotaDay),
+    env.DB.prepare("DELETE FROM web_risk_daily_usage WHERE day < ?1").bind(oldestQuotaDay),
     env.DB.prepare("DELETE FROM reputation_events WHERE checked_at < ?1").bind(before(RETENTION_DAYS.reputationEvent)),
     env.DB.prepare("DELETE FROM service_errors WHERE occurred_at < ?1").bind(before(RETENTION_DAYS.serviceError)),
     env.DB.prepare("DELETE FROM reports WHERE created_at < ?1").bind(before(RETENTION_DAYS.report)),

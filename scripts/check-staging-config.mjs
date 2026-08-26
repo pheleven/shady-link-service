@@ -15,7 +15,9 @@ function requireCondition(condition, message) {
 const creator = config("creator", "staging");
 const creatorProduction = config("creator", "production");
 const redirect = config("redirect", "staging");
+const redirectProduction = config("redirect", "production");
 const reputation = config("reputation", "staging");
+const reputationProduction = config("reputation", "production");
 
 requireCondition(creator.name === "shady-link-creator-staging", "Creator staging Worker name drifted.");
 requireCondition(redirect.name === "shady-link-redirect-staging", "Redirect staging Worker name drifted.");
@@ -39,7 +41,12 @@ requireCondition(creator.vars?.CREATOR_BASE_URL === "https://make-test.shady.lin
 requireCondition(creator.vars?.TURNSTILE_EXPECTED_HOSTNAME === "make-test.shady.link", "Staging Turnstile hostname drifted.");
 requireCondition(creator.vars?.WEB_RISK_DAILY_LIMIT === "100", "Staging Web Risk daily limit must remain 100.");
 requireCondition(creatorProduction.vars?.WEB_RISK_DAILY_LIMIT === "2800", "Production Web Risk daily limit must remain 2800.");
-requireCondition(redirect.observability?.enabled === false && reputation.observability?.enabled === false, "Data-plane observability must remain disabled.");
+requireCondition(creator.observability?.enabled === false && creatorProduction.observability?.enabled === false, "Creator persistent observability must remain disabled.");
+requireCondition(
+  redirect.observability?.enabled === false && redirectProduction.observability?.enabled === false
+    && reputation.observability?.enabled === false && reputationProduction.observability?.enabled === false,
+  "Data-plane observability must remain disabled.",
+);
 
 const productionRateIds = new Set(creatorProduction.ratelimits.map(({ namespace_id }) => namespace_id));
 for (const { namespace_id } of creator.ratelimits) {

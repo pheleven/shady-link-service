@@ -30,9 +30,5 @@
     "LOCAL_REPUTATION_BYPASS": "false",
     "WEB_RISK_DAILY_LIMIT": "100"
   },
-  "observability": {
-    "enabled": true,
-    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": false, "persist": true },
-    "traces": { "enabled": false }
-  }
+  "observability": { "enabled": false }
 }
