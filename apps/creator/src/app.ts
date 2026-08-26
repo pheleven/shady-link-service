@@ -102,7 +102,7 @@ async function configureTurnstile(): Promise<void> {
       return;
     }
     if (!body.turnstileSiteKey) throw new Error("sitekey_missing");
-    const widget = document.querySelector<HTMLElement>("#turnstile")!;
+    const widget = document.querySelector<HTMLElement>("#turnstile-widget")!;
     const turnstile = await loadTurnstile();
     turnstileWidgetId = turnstile.render(widget, {
       sitekey: body.turnstileSiteKey,

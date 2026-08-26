@@ -77,7 +77,6 @@ test("creation waits for an explicit Turnstile token and resets the same widget"
     contentType: "application/json",
     body: JSON.stringify({ localBypass: false, turnstileSiteKey: "test-site-key" }),
   }));
-  await page.addInitScript("window.turnstile={};");
   await page.route("**/turnstile/v0/api.js?render=explicit", (route) => route.fulfill({
     status: 200,
     contentType: "application/javascript",
