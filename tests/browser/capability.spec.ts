@@ -77,7 +77,12 @@ test("creation waits for an explicit Turnstile token and resets the same widget"
     contentType: "application/json",
     body: JSON.stringify({ localBypass: false, turnstileSiteKey: "test-site-key" }),
   }));
-  await page.addInitScript(`window.turnstile={render:function(container,options){window.__turnstileOptions=options;return "test-widget-id"},reset:function(id){window.__turnstileResetId=id}};`);
+  await page.addInitScript("window.turnstile={};");
+  await page.route("**/turnstile/v0/api.js?render=explicit", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/javascript",
+    body: `window.turnstile={render:function(container,options){window.__turnstileOptions=options;return "test-widget-id"},reset:function(id){window.__turnstileResetId=id}};`,
+  }));
   await page.route("**/api/links", async (route) => {
     requestToken = (await route.request().postDataJSON()).turnstileToken;
     await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Test rejection." }) });

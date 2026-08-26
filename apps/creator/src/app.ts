@@ -128,7 +128,7 @@ async function configureTurnstile(): Promise<void> {
 }
 
 async function loadTurnstile(): Promise<TurnstileApi> {
-  if (window.turnstile) return window.turnstile;
+  if (isTurnstileReady(window.turnstile)) return window.turnstile;
   const script = document.createElement("script");
   script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
   script.async = true;
@@ -145,8 +145,14 @@ async function loadTurnstile(): Promise<TurnstileApi> {
   });
   document.head.append(script);
   await loaded;
-  if (!window.turnstile) throw new Error("turnstile_api_missing");
+  if (!isTurnstileReady(window.turnstile)) throw new Error("turnstile_api_missing");
   return window.turnstile;
+}
+
+function isTurnstileReady(value: unknown): value is TurnstileApi {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Partial<TurnstileApi>;
+  return typeof candidate.render === "function" && typeof candidate.reset === "function";
 }
 
 function resetTurnstile(): void {
