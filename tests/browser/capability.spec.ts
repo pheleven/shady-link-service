@@ -65,6 +65,25 @@ test("management shows only valid extensions within the original authorization",
   await expect(page.locator("#extension-status")).toBeEmpty();
 });
 
+test("deletion updates the nearby management controls and revoked state", async ({ page }) => {
+  let revoked = false;
+  await page.route(`**/api/links/${code}`, (route) => {
+    if (route.request().method() === "DELETE") {
+      revoked = true;
+      return route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ revoked: true, notice: "Revocation accepted." }) });
+    }
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...details, status: revoked ? "revoked" : "active" }) });
+  });
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.goto(`/manage/${code}#token=${token}`);
+  await page.locator("#delete").click();
+  await expect(page.locator("#extension-status")).toContainText("Revocation accepted");
+  await expect(page.locator("#delete")).toHaveText("Link deleted");
+  await expect(page.locator("#delete")).toBeDisabled();
+  await expect(page.locator("#extend-days")).toBeHidden();
+  await expect(page.locator("#link-details")).toContainText("revoked");
+});
+
 test("creation leaves the challenged page before displaying the capability", async ({ page }) => {
   await page.route("**/api/config", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ localBypass: true }) }));
   await page.route("**/api/links", (route) => route.fulfill({

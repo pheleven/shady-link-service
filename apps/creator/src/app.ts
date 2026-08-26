@@ -196,7 +196,7 @@ async function loadManagement(code: string, token: string): Promise<void> {
       setStatus(document.querySelector<HTMLElement>("#extension-authorization")!, `Authorized maximum: ${details.maxLifetimeDays} days from original creation.`);
       document.querySelectorAll<HTMLOptionElement>("#extend-days option").forEach((option) => {
         const candidateExpiry = new Date(details.createdAt).getTime() + Number(option.value) * 86_400_000;
-        option.disabled = Number(option.value) > details.maxLifetimeDays || candidateExpiry <= new Date(details.expiresAt).getTime();
+        option.disabled = details.status !== "active" || Number(option.value) > details.maxLifetimeDays || candidateExpiry <= new Date(details.expiresAt).getTime();
         option.hidden = option.disabled;
       });
       const firstEnabled = document.querySelector<HTMLOptionElement>("#extend-days option:not(:disabled)");
@@ -206,7 +206,14 @@ async function loadManagement(code: string, token: string): Promise<void> {
       extendSelect.hidden = !firstEnabled;
       extendButton.hidden = !firstEnabled;
       extendButton.disabled = !firstEnabled;
-      setStatus(document.querySelector<HTMLElement>("#extension-status")!, firstEnabled ? "" : `Maximum authorized lifetime reached. This link cannot extend beyond ${details.maxLifetimeDays} days from its original creation time.`);
+      const deleteButton = document.querySelector<HTMLButtonElement>("#delete")!;
+      const terminal = details.status === "revoked" || details.status === "expired";
+      deleteButton.disabled = terminal;
+      deleteButton.textContent = terminal ? "Link deleted" : "Delete link";
+      const extensionMessage = details.status !== "active"
+        ? `This link is ${details.status.replace("_", " ")} and cannot be extended.`
+        : firstEnabled ? "" : `Maximum authorized lifetime reached. This link cannot extend beyond ${details.maxLifetimeDays} days from its original creation time.`;
+      setStatus(document.querySelector<HTMLElement>("#extension-status")!, extensionMessage);
       return details;
     } catch {
       setStatus(manageStatus, "The service could not load this link.", true);
@@ -229,10 +236,16 @@ async function loadManagement(code: string, token: string): Promise<void> {
   document.querySelector("#delete")?.addEventListener("click", async () => {
     if (!confirm("Revoke this link? This cannot be undone.")) return;
     try {
-      const { response, body } = await requestJson<{ notice?: string; error?: string }>(`/api/links/${code}`, { method: "DELETE", headers: { authorization: `Bearer ${token}` } });
-      setStatus(manageStatus, response.ok ? body.notice ?? "Revocation accepted." : body.error ?? "Revocation failed.", !response.ok);
+      const nearbyStatus = document.querySelector<HTMLElement>("#extension-status")!;
+      const { response, body } = await requestJson<{ revoked?: boolean; notice?: string; error?: string }>(`/api/links/${code}`, { method: "DELETE", headers: { authorization: `Bearer ${token}` } });
+      if (!response.ok || !body.revoked) {
+        setStatus(nearbyStatus, body.error ?? "Deletion failed.", true);
+        return;
+      }
+      await load();
+      setStatus(nearbyStatus, body.notice ?? "Link deleted. The redirect is disabled.");
     } catch {
-      setStatus(manageStatus, "Revocation status could not be confirmed. Check again before relying on it.", true);
+      setStatus(document.querySelector<HTMLElement>("#extension-status")!, "Deletion status could not be confirmed. Reload the private management link before relying on it.", true);
     }
   });
 }
