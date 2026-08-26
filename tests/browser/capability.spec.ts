@@ -27,11 +27,25 @@ test("management clears the fragment before API use and makes no third-party req
 
   await page.goto(`/manage/${code}#token=${token}`);
   await expect(page.locator("#manage-status")).toContainText("accepted");
+  await expect(page.locator("#extension-status")).toContainText("cannot extend beyond 30 days");
+  await expect(page.locator("#extend")).toBeDisabled();
   expect(new URL(page.url()).hash).toBe("");
   expect(new URL(urlAtApiRequest).hash).toBe("");
   expect(requests.filter((url) => new URL(url).hostname !== "127.0.0.1")).toEqual([]);
   expect(requests.some((url) => url.includes("/api/config"))).toBe(false);
   expect(requests.some((url) => url.includes("challenges.cloudflare.com"))).toBe(false);
+});
+
+test("sticky intro does not overlap the data policy", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.route("**/api/config", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ localBypass: true }) }));
+  await page.goto("/");
+  await page.evaluate("window.scrollTo(0, document.body.scrollHeight)");
+  const intro = await page.locator(".intro").boundingBox();
+  const policy = await page.locator(".data-policy").boundingBox();
+  expect(intro).not.toBeNull();
+  expect(policy).not.toBeNull();
+  expect(intro!.y + intro!.height).toBeLessThanOrEqual(policy!.y);
 });
 
 test("creation leaves the challenged page before displaying the capability", async ({ page }) => {

@@ -200,6 +200,7 @@ async function loadManagement(code: string, token: string): Promise<void> {
       const firstEnabled = document.querySelector<HTMLOptionElement>("#extend-days option:not(:disabled)");
       if (firstEnabled) firstEnabled.selected = true;
       document.querySelector<HTMLButtonElement>("#extend")!.disabled = !firstEnabled;
+      setStatus(document.querySelector<HTMLElement>("#extension-status")!, firstEnabled ? "" : `Maximum authorized lifetime reached. This link cannot extend beyond ${details.maxLifetimeDays} days from its original creation time.`);
       return details;
     } catch {
       setStatus(manageStatus, "The service could not load this link.", true);
