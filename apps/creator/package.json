@@ -2,6 +2,7 @@
   "name": "@shady/creator-ui",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": { "build": "vite build" },
   "dependencies": { "qrcode": "1.5.4" },

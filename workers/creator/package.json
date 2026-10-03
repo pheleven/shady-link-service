@@ -2,6 +2,7 @@
   "name": "@shady/creator-worker",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "dependencies": {
     "jose": "6.2.10"

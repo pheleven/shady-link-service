@@ -90,6 +90,10 @@ Local multi-Worker KV state and service bindings should be exercised with Wrangl
 
 Test-environment preparation and deployment gates are documented in [`docs/TEST_DEPLOYMENT.md`](docs/TEST_DEPLOYMENT.md). The committed staging configurations contain placeholders only and cannot target production resources or hostnames.
 
+## License
+
+This project is open source under the [MIT License](LICENSE).
+
 ## Cloud resources required
 
 Create, but do not share with the personal-site project:
